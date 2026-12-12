@@ -1,0 +1,4 @@
+HS256: ok
+HS384: ok
+HS512: ok
+rfc_vector: ok
