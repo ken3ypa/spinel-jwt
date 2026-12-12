@@ -1,10 +1,35 @@
-# spinel-jwt
+<div align="center">
 
-JSON Web Token (RFC 7519) implementation in Ruby for [Spinel](https://github.com/matz/spinel), the ahead-of-time Ruby compiler. It uses only the bundled openssl, base64, and json packages, with no external C dependencies, and runs unchanged on CRuby 4.0.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+  <img src="assets/logo-light.svg" alt="spinel-jwt" width="420">
+</picture>
 
-## Installation
+<p>JSON Web Token (RFC 7519) signing, verification, and claim validation in Ruby for <a href="https://github.com/matz/spinel">Spinel</a> and CRuby 4.0.</p>
 
-Add jwt to your spin project:
+<p>
+  <a href="https://datatracker.ietf.org/doc/html/rfc7519"><img src="https://img.shields.io/badge/RFC-7519-e11d48?style=for-the-badge" alt="RFC 7519"></a>
+  <a href="https://github.com/matz/spinel"><img src="https://img.shields.io/badge/Spinel-CRuby%204.0-0f172a?style=for-the-badge" alt="Spinel and CRuby 4.0"></a>
+  <img src="https://img.shields.io/badge/External%20deps-0-16a34a?style=for-the-badge" alt="Zero external dependencies">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-475569?style=for-the-badge" alt="MIT License"></a>
+</p>
+
+<p>
+  <a href="#install">Install</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#supported-algorithms">Algorithms</a> ·
+  <a href="#claims-and-errors">Claims</a> ·
+  <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#testing">Testing</a>
+</p>
+
+</div>
+
+spinel-jwt uses only the bundled openssl, base64, and json packages, with no external C dependencies. The same source compiles to native code under Spinel and runs unchanged on CRuby 4.0.
+
+## Install
+
+Add jwt from git:
 
 ```sh
 spin add jwt --git https://github.com/ken3ypa/spinel-jwt
@@ -16,9 +41,9 @@ Once published to spin-index:
 spin add jwt --version "~> 0.1"
 ```
 
-## Usage
+## Quick start
 
-Encode and verify an HMAC token:
+Sign and verify an HMAC token:
 
 ```ruby
 require "jwt"
@@ -34,7 +59,7 @@ decoded_payload, decoded_header = JWT.decode(
 )
 ```
 
-Encode and verify with RSA or ECDSA keys:
+Sign and verify with RSA or ECDSA keys:
 
 ```ruby
 require "jwt"
@@ -78,35 +103,57 @@ payload, header = JWT.decode(token, nil, false)
 
 ## Supported algorithms
 
-- HMAC: HS256, HS384, HS512 (constant-time signature comparison via OpenSSL.fixed_length_secure_compare)
-- RSA PKCS#1 v1.5: RS256, RS384, RS512
-- RSA-PSS: PS256, PS384, PS512
-- ECDSA: ES256 (P-256), ES384 (P-384), ES512 (P-521)
-- Unsecured: none (rejected whenever verify is true)
+| Family | Algorithms | Key type | Notes |
+|---|---|---|---|
+| HMAC | HS256, HS384, HS512 | String | Constant-time comparison via OpenSSL.fixed_length_secure_compare |
+| RSA PKCS#1 v1.5 | RS256, RS384, RS512 | OpenSSL::PKey::RSA | Private key to sign, public or private key to verify |
+| RSA-PSS | PS256, PS384, PS512 | OpenSSL::PKey::RSA | MGF1 hash and salt length match the digest |
+| ECDSA | ES256, ES384, ES512 | OpenSSL::PKey::EC | Curves prime256v1, secp384r1, secp521r1 with RFC 7518 raw R\|\|S signatures |
+| Unsecured | none | nil | Rejected whenever verify is true |
 
-## Supported claims and errors
+## Claims and errors
 
-Claims checked during verification: exp (enabled by default), nbf (enabled by default), iat, iss, sub, aud, jti, and required_claims.
+| Claim / option | Default | Behavior |
+|---|---|---|
+| exp (verify_expiration) | Enabled | Rejects expired tokens with JWT::ExpiredSignature; supports leeway and exp_leeway |
+| nbf (verify_not_before) | Enabled | Rejects tokens before nbf with JWT::ImmatureSignature; supports leeway and nbf_leeway |
+| iat (verify_iat) | Disabled | Rejects missing, non-numeric, or future iat with JWT::InvalidIatError |
+| iss (verify_iss, iss) | Disabled | Matches a String or an Array of allowed issuers; raises JWT::InvalidIssuerError |
+| sub (verify_sub, sub) | Disabled | Matches an exact subject string; raises JWT::InvalidSubError |
+| aud (verify_aud, aud) | Disabled | Matches when any expected audience intersects the token aud; raises JWT::InvalidAudError |
+| jti (verify_jti) | Disabled | Checks for a non-empty String or calls a Proc; raises JWT::InvalidJtiError |
+| required_claims | Disabled | Verifies every listed claim key is present; raises JWT::MissingRequiredClaim |
 
-Exception hierarchy under StandardError:
+<details>
+<summary>Exception hierarchy</summary>
 
-- JWT::EncodeError
-- JWT::DecodeError
-  - JWT::VerificationError
-  - JWT::ExpiredSignature
-  - JWT::ImmatureSignature
-  - JWT::InvalidIssuerError
-  - JWT::InvalidIatError
-  - JWT::InvalidAudError
-  - JWT::InvalidSubError
-  - JWT::InvalidJtiError
-  - JWT::IncorrectAlgorithm
-  - JWT::MissingRequiredClaim
-  - JWT::Base64DecodeError
+```text
+StandardError
+├── JWT::EncodeError
+└── JWT::DecodeError
+    ├── JWT::VerificationError
+    ├── JWT::ExpiredSignature
+    ├── JWT::ImmatureSignature
+    ├── JWT::InvalidIssuerError
+    ├── JWT::InvalidIatError
+    ├── JWT::InvalidAudError
+    ├── JWT::InvalidSubError
+    ├── JWT::InvalidJtiError
+    ├── JWT::IncorrectAlgorithm
+    ├── JWT::MissingRequiredClaim
+    └── JWT::Base64DecodeError
+```
+
+</details>
 
 ## Benchmarks
 
-Measured with bench/benchmark.rb on Apple Silicon comparing CRuby 4.0.10 and Spinel 2026.11.29+4873 (4e3d1a2b4):
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/benchmark-dark.svg">
+  <img src="assets/benchmark-light.svg" alt="HS256 benchmark comparing Spinel and CRuby 4.0.10" width="720">
+</picture>
+</div>
 
 | Operation | CRuby 4.0.10 | Spinel | Speedup |
 |---|---:|---:|---:|
@@ -124,7 +171,7 @@ spinel -I . bench/benchmark.rb -o build/bench && ./build/bench
 
 ## Testing
 
-Run all tests under Spinel (and compare against CRuby when snapshots are absent):
+Run all tests under Spinel:
 
 ```sh
 spin test
@@ -134,4 +181,4 @@ Tested on Spinel 2026.11.29+4873 (4e3d1a2b4) and CRuby 4.0.10.
 
 ## License
 
-MIT. See LICENSE.
+MIT. See [LICENSE](LICENSE).
